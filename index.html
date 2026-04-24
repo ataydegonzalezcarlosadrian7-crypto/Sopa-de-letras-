@@ -1,0 +1,301 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sopa de Letras: Electrónica</title>
+    <!-- Script Externo Solicitado -->
+    <script src="https://pl29235810.profitablecpmratenetwork.com/34/46/83/344683d6a08dfb0f61731495e8dcb990.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+
+        :root {
+            --bg-color: #0f172a;
+            --grid-bg: #1e293b;
+            --accent: #38bdf8;
+            --success: #22c55e;
+            --selection: rgba(56, 189, 248, 0.3);
+        }
+
+        body {
+            font-family: 'JetBrains+Mono', monospace;
+            background-color: var(--bg-color);
+            color: #f1f5f9;
+            touch-action: none;
+            overflow-x: hidden;
+        }
+
+        .letter-cell {
+            user-select: none;
+            transition: all 0.15s ease;
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .letter-cell.selected {
+            background-color: var(--selection);
+            color: var(--accent);
+            transform: scale(0.95);
+        }
+
+        .letter-cell.found {
+            background-color: var(--success);
+            color: white;
+            border-color: transparent;
+        }
+
+        .word-item.found {
+            text-decoration: line-through;
+            opacity: 0.5;
+            color: var(--success);
+        }
+
+        .grid-container {
+            touch-action: none;
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 2px;
+            background: rgba(255,255,255,0.1);
+            padding: 2px;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        @keyframes pulse-success {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .animate-found {
+            animation: pulse-success 0.4s ease-out;
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-sky-400 mb-2">ELECTRO-SEARCH</h1>
+            <p class="text-slate-400">Encuentra los componentes y términos del circuito</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <div class="order-2 lg:order-1 bg-slate-800/50 p-6 rounded-xl border border-slate-700">
+                <h2 class="text-xl font-bold mb-4 text-sky-300 flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                    Componentes
+                </h2>
+                <div id="word-list" class="grid grid-cols-2 lg:grid-cols-1 gap-2">
+                </div>
+                <div class="mt-8 pt-4 border-t border-slate-700">
+                    <button id="reset-btn" class="w-full bg-slate-700 hover:bg-slate-600 py-2 rounded-lg transition-colors font-bold">
+                        Reiniciar Juego
+                    </button>
+                </div>
+            </div>
+
+            <div class="order-1 lg:order-2 lg:col-span-2">
+                <div id="game-board" class="grid-container w-full max-w-[500px] mx-auto">
+                </div>
+                
+                <div id="message-box" class="mt-4 text-center h-8 font-bold text-sky-400">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="win-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-800 p-8 rounded-2xl border-2 border-success max-w-sm w-full text-center">
+            <div class="text-6xl mb-4">⚡</div>
+            <h2 class="text-3xl font-bold text-white mb-2">¡Circuito Completado!</h2>
+            <p class="text-slate-400 mb-6">Has encontrado todos los componentes electrónicos.</p>
+            <button onclick="location.reload()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-xl transition-all">
+                Jugar de Nuevo
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const WORDS = ["RESISTOR", "CAPACITOR", "DIODO", "TRANSISTOR", "CIRCUITO", "VOLTAJE", "CORRIENTE", "BATERIA", "FRECUENCIA", "INDUCTOR"];
+        const GRID_SIZE = 12;
+        
+        let grid = [];
+        let foundWords = [];
+        let isDragging = false;
+        let selectionStart = null;
+        let selectedCells = [];
+
+        function initGame() {
+            const board = document.getElementById('game-board');
+            const listContainer = document.getElementById('word-list');
+            
+            board.innerHTML = '';
+            listContainer.innerHTML = '';
+            grid = Array(GRID_SIZE).fill().map(() => Array(GRID_SIZE).fill(''));
+            foundWords = [];
+
+            WORDS.forEach(word => {
+                placeWord(word);
+                const div = document.createElement('div');
+                div.className = 'word-item text-slate-300 font-medium px-2 py-1 rounded';
+                div.id = `word-${word}`;
+                div.textContent = word;
+                listContainer.appendChild(div);
+            });
+
+            const letters = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ";
+            for(let r=0; r<GRID_SIZE; r++) {
+                for(let c=0; c<GRID_SIZE; c++) {
+                    if(grid[r][c] === '') {
+                        grid[r][c] = letters.charAt(Math.floor(Math.random() * letters.length));
+                    }
+                    
+                    const cell = document.createElement('div');
+                    cell.className = 'letter-cell text-sm md:text-base cursor-pointer bg-slate-800';
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.textContent = grid[r][c];
+                    
+                    cell.addEventListener('mousedown', startSelection);
+                    cell.addEventListener('mouseover', moveSelection);
+                    
+                    cell.addEventListener('touchstart', (e) => {
+                        e.preventDefault();
+                        const touch = e.touches[0];
+                        const target = document.elementFromPoint(touch.clientX, touch.clientY);
+                        if (target && target.dataset.row) startSelection({ target });
+                    });
+
+                    board.appendChild(cell);
+                }
+            }
+
+            window.addEventListener('mouseup', endSelection);
+            window.addEventListener('touchend', endSelection);
+            
+            board.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const target = document.elementFromPoint(touch.clientX, touch.clientY);
+                if (target && target.dataset.row && isDragging) {
+                    moveSelection({ target });
+                }
+            });
+        }
+
+        function placeWord(word) {
+            const directions = [[0, 1], [1, 0], [1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1], [-1, 1]];
+            let placed = false;
+            while (!placed) {
+                const dir = directions[Math.floor(Math.random() * directions.length)];
+                const row = Math.floor(Math.random() * GRID_SIZE);
+                const col = Math.floor(Math.random() * GRID_SIZE);
+                if (canPlace(word, row, col, dir)) {
+                    for (let i = 0; i < word.length; i++) {
+                        grid[row + i * dir[0]][col + i * dir[1]] = word[i];
+                    }
+                    placed = true;
+                }
+            }
+        }
+
+        function canPlace(word, row, col, dir) {
+            for (let i = 0; i < word.length; i++) {
+                const r = row + i * dir[0];
+                const c = col + i * dir[1];
+                if (r < 0 || r >= GRID_SIZE || c < 0 || c >= GRID_SIZE) return false;
+                if (grid[r][c] !== '' && grid[r][c] !== word[i]) return false;
+            }
+            return true;
+        }
+
+        function startSelection(e) {
+            isDragging = true;
+            selectionStart = {
+                r: parseInt(e.target.dataset.row),
+                c: parseInt(e.target.dataset.col)
+            };
+            updateSelection(selectionStart, selectionStart);
+        }
+
+        function moveSelection(e) {
+            if (!isDragging) return;
+            const current = {
+                r: parseInt(e.target.dataset.row),
+                c: parseInt(e.target.dataset.col)
+            };
+            updateSelection(selectionStart, current);
+        }
+
+        function updateSelection(start, end) {
+            document.querySelectorAll('.letter-cell').forEach(c => c.classList.remove('selected'));
+            selectedCells = [];
+            const dr = end.r - start.r;
+            const dc = end.c - start.c;
+            const dist = Math.max(Math.abs(dr), Math.abs(dc));
+            let stepR = dr === 0 ? 0 : dr / Math.abs(dr);
+            let stepC = dc === 0 ? 0 : dc / Math.abs(dc);
+            if (dr !== 0 && dc !== 0 && Math.abs(dr) !== Math.abs(dc)) {
+                if (Math.abs(dr) > Math.abs(dc)) stepC = 0;
+                else stepR = 0;
+            }
+            for (let i = 0; i <= dist; i++) {
+                const r = start.r + (stepR * i);
+                const c = start.c + (stepC * i);
+                if (r >= 0 && r < GRID_SIZE && c >= 0 && c < GRID_SIZE) {
+                    const cell = document.querySelector(`[data-row="${r}"][data-col="${c}"]`);
+                    if (cell) {
+                        cell.classList.add('selected');
+                        selectedCells.push(cell);
+                    }
+                }
+            }
+        }
+
+        function endSelection() {
+            if (!isDragging) return;
+            isDragging = false;
+            const selectedWord = selectedCells.map(c => c.textContent).join('');
+            const reversedWord = selectedWord.split('').reverse().join('');
+            if (WORDS.includes(selectedWord) && !foundWords.includes(selectedWord)) {
+                markAsFound(selectedWord, selectedCells);
+            } else if (WORDS.includes(reversedWord) && !foundWords.includes(reversedWord)) {
+                markAsFound(reversedWord, selectedCells);
+            }
+            document.querySelectorAll('.letter-cell').forEach(c => c.classList.remove('selected'));
+        }
+
+        function markAsFound(word, cells) {
+            foundWords.push(word);
+            cells.forEach(cell => cell.classList.add('found', 'animate-found'));
+            document.getElementById(`word-${word}`).classList.add('found');
+            if (foundWords.length === WORDS.length) {
+                setTimeout(() => {
+                    document.getElementById('win-modal').classList.remove('hidden');
+                    document.getElementById('win-modal').classList.add('flex');
+                }, 500);
+            }
+        }
+
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            if(confirm('¿Quieres reiniciar la partida?')) initGame();
+        });
+
+        initGame();
+    </script>
+</body>
+</html>
+
+```
